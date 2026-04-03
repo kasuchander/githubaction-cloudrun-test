@@ -1,1 +1,66 @@
 name: Build and Deploy to Cloud Run
+
+on:
+    push:
+        branches:
+            - main
+
+env:
+    PROJECT_ID: ${{ secrets.PROJECT_ID }}
+    REGION: us-central1
+    SERVICE_NAME: cloudrun-demo
+    REGISTRY: us-central1-docker.pkg.dev
+    REPOSITORY: cloudrun-repo
+    IMAGE: cloudrun-demo
+
+jobs:
+    deploy:
+        runs-on: ubuntu-latest
+
+        permissions:
+            contents: read
+            id-token: write
+        
+        steps:
+            - name: Checkout code
+              uses: actions/checkout@v4
+            
+            - name: Authenticate to GCP
+              uses: google-github-actions/auth@v2
+              with:
+                 workload_identity_provider: ${{ secrets.WIF_PROVIDER }}
+                 service_account: ${{ secrets.WIF_SERVICE_ACCOUNT }}
+
+            - name: Setup gcloud
+              uses: google-github-actions/setup-gcloud@v2
+
+            - name: Configure Docker for artifact registry
+              run: |
+                gcloud auth configure-docker us-central1-docker.pkg.dev --quiet
+
+            - name: Build docker image
+              run: |
+                docker build -t $REGISTRY/$PROJECT_ID/$REPOSITORY/$IMAGE:latest .
+                docker tag $REGISTRY/$PROJECT_ID/$REPOSITORY/$IMAGE:latest $REGISTRY/$PROJECT_ID/$REPOSITORY/$IMAGE:$GITHUB_SHA
+
+            - name: Push Docker image
+              run: |
+                docker push $REGISTRY/$PROJECT_ID/$REPOSITORY/$IMAGE:latest
+                docker push $REGISTRY/$PROJECT_ID/$REPOSITORY/$IMAGE:$GITHUB_SHA
+
+            - name: Deploy to cloud run
+              run: |
+                gcloud run deploy $SERVICE_NAME \
+                    --image=$REGISTRY/$PROJECT_ID/$REPOSITORY/$IMAGE:latest \
+                    --region=$REGION \
+                    --platform=managed \
+                    --allow-authenticated \
+                    --port=8080 \
+                    --project=$PROJECT_ID
+
+            - name: show service url
+              run: |
+                gcloud run services describe $SERVICE_NAME \
+                    --region=$REGION \
+                    --format="value(status.url)" \
+                    --project=$PROJECT_ID
