@@ -10,7 +10,7 @@ env:
     REGION: us-central1
     SERVICE_NAME: cloudrun-demo
     REGISTRY: us-central1-docker.pkg.dev
-    REPOSITORY: githubaction-cloudrun-test
+    REPOSITORY: cloudrun-repo
     IMAGE: cloudrun-demo
 
 jobs:
