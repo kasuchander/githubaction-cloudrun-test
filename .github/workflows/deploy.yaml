@@ -54,7 +54,7 @@ jobs:
                     --image=$REGISTRY/$PROJECT_ID/$REPOSITORY/$IMAGE:latest \
                     --region=$REGION \
                     --platform=managed \
-                    --allow-authenticated \
+                    --allow-unauthenticated \
                     --port=8080 \
                     --project=$PROJECT_ID
 
